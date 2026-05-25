@@ -1,0 +1,40 @@
+{
+  "mcpServers": {
+    "jira": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--read-only",
+        "--tmpfs", "/tmp",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--env-file", "{{REPO_ROOT}}/generated/env/.env.jira",
+        "mcp-infra/jira:latest"
+      ]
+    },
+    "confluence": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--read-only",
+        "--tmpfs", "/tmp",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--env-file", "{{REPO_ROOT}}/generated/env/.env.confluence",
+        "mcp-infra/confluence:latest"
+      ]
+    },
+    "gerrit": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--read-only",
+        "--tmpfs", "/tmp",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--env-file", "{{REPO_ROOT}}/generated/env/.env.gerrit",
+        "mcp-infra/gerrit:latest"
+      ]
+    }
+  }
+}

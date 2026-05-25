@@ -1,0 +1,97 @@
+# Source of truth for MCP server definitions.
+#
+# Consumed by:
+#   - scripts/build-images.sh  -- builds per-MCP container images
+#   - scripts/render-envs.py   -- writes per-MCP env files from env/.env.master
+#   - (future) scripts/render-snippets -- emits per-agent config snippets
+#
+# Schema:
+#
+# Fields consumed by code:
+#   mcps.<name>                   -- list of MCPs (build-images.sh, render-envs.py)
+#   mcps.<name>.image.tag         -- image tag used by build-images.sh
+#   mcps.<name>.env_keys.required -- read by render-envs.py; keys that MUST be
+#                                    set non-empty in env/.env.master, renderer
+#                                    errors otherwise
+#   mcps.<name>.env_keys.optional -- read by render-envs.py; keys copied from
+#                                    master if set, silently skipped if empty
+#   mcps.<name>.env_keys.require_one_of -- read by render-envs.py; list of
+#                                    auth-key groups (each a list of keys);
+#                                    at least one group must be fully
+#                                    non-empty in env/.env.master, renderer
+#                                    errors otherwise
+#
+# Documentation only (not read by any code):
+#   mcps.<name>.description       -- human-readable summary
+#   mcps.<name>.image.base        -- base image the Dockerfile FROMs
+#   mcps.<name>.image.dockerfile  -- path to the Dockerfile
+#   mcps.<name>.transport         -- "stdio" today; the only transport
+#                                    currently implemented
+#
+# The top-level `version: 1` marker is reserved for future compat-breaking
+# schema changes; no code reads it today.
+version: 1
+
+mcps:
+  jira:
+    description: |
+      Generic Atlassian Jira MCP via sooperset/mcp-atlassian. Container is
+      given only Jira credentials, so only Jira tools register
+      (mcp-atlassian gates tool registration on which credentials are present).
+    image:
+      tag: mcp-infra/jira:0.21.1
+      base: mcp-infra/base-python
+      dockerfile: mcps/jira/Dockerfile
+    transport: stdio
+    env_keys:
+      required:
+        - JIRA_URL
+      optional:
+        - JIRA_USERNAME           # Atlassian Cloud auth (pair with API_TOKEN)
+        - JIRA_API_TOKEN          # Atlassian Cloud auth (pair with USERNAME)
+        - JIRA_PERSONAL_TOKEN     # Atlassian Server/DC auth (alternative)
+      require_one_of:             # at least one auth group must be fully set
+        - [JIRA_USERNAME, JIRA_API_TOKEN]   # Cloud
+        - [JIRA_PERSONAL_TOKEN]             # Server/DC
+
+  confluence:
+    description: |
+      Generic Atlassian Confluence MCP. Same upstream package as Jira; only
+      Confluence credentials are provided to this container.
+    image:
+      tag: mcp-infra/confluence:0.21.1
+      base: mcp-infra/base-python
+      dockerfile: mcps/confluence/Dockerfile
+    transport: stdio
+    env_keys:
+      required:
+        - CONFLUENCE_URL
+      optional:
+        - CONFLUENCE_USERNAME       # Cloud auth (pair with API_TOKEN)
+        - CONFLUENCE_API_TOKEN      # Cloud auth (pair with USERNAME)
+        - CONFLUENCE_PERSONAL_TOKEN # Server/DC auth (alternative)
+      require_one_of:               # at least one auth group must be fully set
+        - [CONFLUENCE_USERNAME, CONFLUENCE_API_TOKEN]   # Cloud
+        - [CONFLUENCE_PERSONAL_TOKEN]                   # Server/DC
+
+  gerrit:
+    description: |
+      Generic Gerrit MCP via Google's gerrit-mcp-server (gerrit.googlesource.com),
+      pinned to a specific commit. The upstream uses a JSON config file; our
+      entrypoint shim renders /tmp/gerrit_config.json from env vars at container
+      start so we keep the standard env-file scoping pattern (per ADR-0002).
+    image:
+      tag: mcp-infra/gerrit:8263768
+      base: mcp-infra/base-python
+      dockerfile: mcps/gerrit/Dockerfile
+    transport: stdio
+    env_keys:
+      required:
+        - GERRIT_EXTERNAL_URL     # e.g. https://gerrit.example.org/
+      optional:
+        - GERRIT_NAME             # display name for the host (default "default")
+        - GERRIT_INTERNAL_URL     # alternate URL behind a proxy
+        - GERRIT_AUTH_TYPE        # http_basic (default), git_cookies, gob_curl
+        - GERRIT_USERNAME         # for http_basic
+        - GERRIT_AUTH_TOKEN       # for http_basic (Gerrit "HTTP Credentials")
+        - GERRIT_GITCOOKIES_PATH  # for git_cookies (path inside the container)
