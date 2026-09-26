@@ -1,39 +1,45 @@
 {
   "mcpServers": {
     "jira": {
-      "command": "docker",
+      "command": "podman",
       "args": [
-        "run", "-i", "--rm",
-        "--read-only",
-        "--tmpfs", "/tmp",
+        "run", "-i", "--rm", "--pull=never", "--sig-proxy=false",
+        "--log-driver=none",
+        "--read-only", "--read-only-tmpfs=false",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,nodev",
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
+        "--http-proxy=false",
         "--env-file", "{{REPO_ROOT}}/generated/env/.env.jira",
-        "mcp-infra/jira:latest"
+        "localhost/mcp-infra/jira:latest"
       ]
     },
     "confluence": {
-      "command": "docker",
+      "command": "podman",
       "args": [
-        "run", "-i", "--rm",
-        "--read-only",
-        "--tmpfs", "/tmp",
+        "run", "-i", "--rm", "--pull=never", "--sig-proxy=false",
+        "--log-driver=none",
+        "--read-only", "--read-only-tmpfs=false",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,nodev",
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
+        "--http-proxy=false",
         "--env-file", "{{REPO_ROOT}}/generated/env/.env.confluence",
-        "mcp-infra/confluence:latest"
+        "localhost/mcp-infra/confluence:latest"
       ]
     },
     "gerrit": {
-      "command": "docker",
+      "command": "podman",
       "args": [
-        "run", "-i", "--rm",
-        "--read-only",
-        "--tmpfs", "/tmp",
+        "run", "-i", "--rm", "--pull=never", "--sig-proxy=false",
+        "--log-driver=none",
+        "--read-only", "--read-only-tmpfs=false",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,nodev",
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
+        "--http-proxy=false",
         "--env-file", "{{REPO_ROOT}}/generated/env/.env.gerrit",
-        "mcp-infra/gerrit:latest"
+        "localhost/mcp-infra/gerrit:latest"
       ]
     }
   }

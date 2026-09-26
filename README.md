@@ -1,8 +1,8 @@
 # mcp-infra
 
-Hardened, isolated Docker containers for generic third-party MCP (Model
-Context Protocol) servers, configured once and reusable across AI agents
-(Claude Code, Cursor, Codex, ...).
+Hardened, isolated rootless Podman containers for generic third-party MCP
+(Model Context Protocol) servers, configured once and reusable across AI
+agents (Claude Code, Cursor, Codex, ...).
 
 In scope: Jira, Confluence, Gerrit.
 Out of scope: organization-internal MCP servers — those live in a separate
@@ -10,10 +10,20 @@ repo.
 
 For the full architecture, threat model, and ADRs see [`docs/design.md`](docs/design.md).
 
+## Prerequisites
+
+- Rootless Podman ≥ 6.0, first on `PATH` (the snippets call `podman` by name).
+- `python3` with PyYAML.
+- Build images and run agents as the same user, not via `sudo`: rootless
+  image stores are per-user.
+- Headless VM: `sudo loginctl enable-linger "$USER"` keeps Podman's runtime
+  directory across SSH logouts.
+
 ## Quickstart
 
 ```sh
-# 1. Build images (base-python first, then per-MCP images, all under mcp-infra/).
+# 1. Build images (base-python first, then per-MCP images, all under
+#    localhost/mcp-infra/).
 scripts/build-images.sh
 
 # 2. Provision credentials.
@@ -65,28 +75,35 @@ mcp-infra/
 
 ## Image namespace
 
-All built images live under `mcp-infra/`:
-- `mcp-infra/base-python:latest`
-- `mcp-infra/jira:0.21.1` (also tagged `:latest`)
-- `mcp-infra/confluence:0.21.1` (also tagged `:latest`)
-- `mcp-infra/gerrit:8263768` (also tagged `:latest`)
+All built images live under `localhost/mcp-infra/`:
+- `localhost/mcp-infra/base-python:latest`
+- `localhost/mcp-infra/jira:0.21.1` (also tagged `:latest`)
+- `localhost/mcp-infra/confluence:0.21.1` (also tagged `:latest`)
+- `localhost/mcp-infra/gerrit:8263768` (also tagged `:latest`)
 
-This avoids collisions with other "mcp-*" image stacks (e.g., an org-internal
+Podman keeps local builds under `localhost/`. The `mcp-infra/` part avoids
+collisions with other "mcp-*" image stacks (e.g., an org-internal
 mcp-central) running on the same host.
 
 ## Hardening
 
-Every MCP container runs with: `--read-only`, `--tmpfs /tmp`, `--cap-drop
-ALL`, `--security-opt no-new-privileges`, `--rm`, non-root user (uid 10001),
-and a single scoped `--env-file`. See `docs/design.md` for the threat model.
+Every MCP container runs rootless with: `--read-only`,
+`--read-only-tmpfs=false`, `--tmpfs /tmp:rw,noexec,nosuid,nodev`,
+`--cap-drop ALL`, `--security-opt no-new-privileges`, `--log-driver=none`,
+`--http-proxy=false`, `--pull=never`, `--sig-proxy=false`, `--rm`, a non-root
+user (uid 10001), and a single scoped `--env-file`. See `docs/design.md` for
+the threat model and why each flag is there.
 
 ## Adding a new MCP
 
-1. Add `mcps/<name>/Dockerfile` (digest-pinned base, version-pinned package).
+1. Add `mcps/<name>/Dockerfile` (`FROM localhost/mcp-infra/base-<runtime>:latest`,
+   version-pinned package).
 2. Add the MCP under `mcps.<name>` in `manifests/mcps.yaml` with
+   `image.tag: localhost/mcp-infra/<name>:<version>` and
    `env_keys: {required, optional}`.
 3. Add the needed keys to `env/env.master.example`.
-4. Append a snippet to each `agent-snippets/<agent>/` file.
+4. Append a snippet to each `agent-snippets/<agent>/` file — copy an existing
+   entry so the flag list stays identical.
 5. Rebuild: `scripts/build-images.sh <name>`.
 
 ## Future work

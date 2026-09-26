@@ -2,13 +2,13 @@
 # Substitute {{REPO_ROOT}} with the absolute path to this repo.
 
 [mcp_servers.jira]
-command = "docker"
-args = ["run", "-i", "--rm", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--env-file", "{{REPO_ROOT}}/generated/env/.env.jira", "mcp-infra/jira:latest"]
+command = "podman"
+args = ["run", "-i", "--rm", "--pull=never", "--sig-proxy=false", "--log-driver=none", "--read-only", "--read-only-tmpfs=false", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--http-proxy=false", "--env-file", "{{REPO_ROOT}}/generated/env/.env.jira", "localhost/mcp-infra/jira:latest"]
 
 [mcp_servers.confluence]
-command = "docker"
-args = ["run", "-i", "--rm", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--env-file", "{{REPO_ROOT}}/generated/env/.env.confluence", "mcp-infra/confluence:latest"]
+command = "podman"
+args = ["run", "-i", "--rm", "--pull=never", "--sig-proxy=false", "--log-driver=none", "--read-only", "--read-only-tmpfs=false", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--http-proxy=false", "--env-file", "{{REPO_ROOT}}/generated/env/.env.confluence", "localhost/mcp-infra/confluence:latest"]
 
 [mcp_servers.gerrit]
-command = "docker"
-args = ["run", "-i", "--rm", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--env-file", "{{REPO_ROOT}}/generated/env/.env.gerrit", "mcp-infra/gerrit:latest"]
+command = "podman"
+args = ["run", "-i", "--rm", "--pull=never", "--sig-proxy=false", "--log-driver=none", "--read-only", "--read-only-tmpfs=false", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--http-proxy=false", "--env-file", "{{REPO_ROOT}}/generated/env/.env.gerrit", "localhost/mcp-infra/gerrit:latest"]

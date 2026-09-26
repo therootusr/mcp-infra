@@ -39,8 +39,8 @@ mcps:
       given only Jira credentials, so only Jira tools register
       (mcp-atlassian gates tool registration on which credentials are present).
     image:
-      tag: mcp-infra/jira:0.21.1
-      base: mcp-infra/base-python
+      tag: localhost/mcp-infra/jira:0.21.1
+      base: localhost/mcp-infra/base-python
       dockerfile: mcps/jira/Dockerfile
     transport: stdio
     env_keys:
@@ -59,8 +59,8 @@ mcps:
       Generic Atlassian Confluence MCP. Same upstream package as Jira; only
       Confluence credentials are provided to this container.
     image:
-      tag: mcp-infra/confluence:0.21.1
-      base: mcp-infra/base-python
+      tag: localhost/mcp-infra/confluence:0.21.1
+      base: localhost/mcp-infra/base-python
       dockerfile: mcps/confluence/Dockerfile
     transport: stdio
     env_keys:
@@ -81,8 +81,8 @@ mcps:
       entrypoint shim renders /tmp/gerrit_config.json from env vars at container
       start so we keep the standard env-file scoping pattern (per ADR-0002).
     image:
-      tag: mcp-infra/gerrit:8263768
-      base: mcp-infra/base-python
+      tag: localhost/mcp-infra/gerrit:8263768
+      base: localhost/mcp-infra/base-python
       dockerfile: mcps/gerrit/Dockerfile
     transport: stdio
     env_keys:

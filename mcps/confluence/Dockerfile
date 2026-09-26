@@ -2,7 +2,7 @@
 # Same upstream package as the Jira image (sooperset/mcp-atlassian); the
 # container is given only Confluence credentials so only Confluence tools
 # register at runtime.
-FROM mcp-infra/base-python:latest
+FROM localhost/mcp-infra/base-python:latest
 
 USER root
 RUN pip install --no-cache-dir mcp-atlassian==0.21.1

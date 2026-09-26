@@ -2,7 +2,7 @@
 # Uses sooperset/mcp-atlassian. At runtime the container is given only Jira
 # credentials, so only Jira tools register (mcp-atlassian gates tool
 # registration on which credentials are present).
-FROM mcp-infra/base-python:latest
+FROM localhost/mcp-infra/base-python:latest
 
 USER root
 RUN pip install --no-cache-dir mcp-atlassian==0.21.1

@@ -2,6 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-05-23
+- **Amended:** 2026-09-24 by [ADR-0004](0004-container-runtime-podman.md) —
+  under Podman, the env-file-only guarantee also needs `--http-proxy=false`
+  and Podman ≥ 6.0.
 
 ## Context
 

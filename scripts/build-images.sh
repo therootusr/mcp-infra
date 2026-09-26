@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build base images and per-MCP images under the mcp-infra/ namespace.
+# Build base images and per-MCP images under the localhost/mcp-infra/ namespace.
 #
 # Usage:
 #   scripts/build-images.sh             # build all bases + all MCPs from the manifest
@@ -15,6 +15,9 @@ source "${REPO_ROOT}/scripts/lib/logging.sh"
 # Base images to build. Each MCP image FROMs one of these. As Node MCPs join,
 # add base-node here.
 readonly BASES=(base-python)
+
+# localhost/ spelled out: no reference can resolve to a registry (ADR-0004).
+readonly IMAGE_NS="localhost/mcp-infra"
 
 function f_manifest_mcps() {
   python3 -c "
@@ -36,9 +39,9 @@ print(m['mcps']['${name}']['image']['tag'])
 
 function f_build_base() {
   local -r name="$1"
-  local -r tag="mcp-infra/${name}:latest"
+  local -r tag="${IMAGE_NS}/${name}:latest"
   f_log_info "building base image: ${tag}"
-  docker build --tag "${tag}" "images/${name}"
+  podman build --tag "${tag}" "images/${name}"
 }
 
 function f_build_mcp() {
@@ -48,9 +51,12 @@ function f_build_mcp() {
     f_log_fatal 2 "${dir} does not exist"
   fi
   local -r version_tag="$(f_manifest_image_tag "${name}")"
-  local -r latest_tag="mcp-infra/${name}:latest"
+  local -r latest_tag="${IMAGE_NS}/${name}:latest"
   f_log_info "building MCP image: ${version_tag} (also tagged ${latest_tag})"
-  docker build \
+  # MCP images only build FROM the local bases built above, so never pull.
+  # Keep it one token: a bare --pull means "always" in podman build.
+  podman build \
+    --pull=never \
     --tag "${version_tag}" \
     --tag "${latest_tag}" \
     "${dir}"
@@ -74,10 +80,10 @@ function f_main() {
     f_build_mcp "${m}"
   done
 
-  f_log_info "done. images under mcp-infra/:"
-  docker images --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}' \
-    | grep -E '^(REPOSITORY|mcp-infra/)' \
-    || true
+  f_log_info "done. images under ${IMAGE_NS}/:"
+  podman images \
+    --filter "reference=${IMAGE_NS}/*" \
+    --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}'
 }
 
 f_main "$@"

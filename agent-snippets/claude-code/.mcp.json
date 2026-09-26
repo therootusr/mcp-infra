@@ -2,59 +2,74 @@
   "mcpServers": {
     "jira": {
       "type": "stdio",
-      "command": "docker",
+      "command": "podman",
       "args": [
         "run",
         "-i",
         "--rm",
+        "--pull=never",
+        "--sig-proxy=false",
+        "--log-driver=none",
         "--read-only",
+        "--read-only-tmpfs=false",
         "--tmpfs",
-        "/tmp",
+        "/tmp:rw,noexec,nosuid,nodev",
         "--cap-drop",
         "ALL",
         "--security-opt",
         "no-new-privileges",
+        "--http-proxy=false",
         "--env-file",
         "${HOME}/workspace/personal/mcp-infra/generated/env/.env.jira",
-        "mcp-infra/jira:latest"
+        "localhost/mcp-infra/jira:latest"
       ]
     },
     "confluence": {
       "type": "stdio",
-      "command": "docker",
+      "command": "podman",
       "args": [
         "run",
         "-i",
         "--rm",
+        "--pull=never",
+        "--sig-proxy=false",
+        "--log-driver=none",
         "--read-only",
+        "--read-only-tmpfs=false",
         "--tmpfs",
-        "/tmp",
+        "/tmp:rw,noexec,nosuid,nodev",
         "--cap-drop",
         "ALL",
         "--security-opt",
         "no-new-privileges",
+        "--http-proxy=false",
         "--env-file",
         "${HOME}/workspace/personal/mcp-infra/generated/env/.env.confluence",
-        "mcp-infra/confluence:latest"
+        "localhost/mcp-infra/confluence:latest"
       ]
     },
     "gerrit": {
       "type": "stdio",
-      "command": "docker",
+      "command": "podman",
       "args": [
         "run",
         "-i",
         "--rm",
+        "--pull=never",
+        "--sig-proxy=false",
+        "--log-driver=none",
         "--read-only",
+        "--read-only-tmpfs=false",
         "--tmpfs",
-        "/tmp",
+        "/tmp:rw,noexec,nosuid,nodev",
         "--cap-drop",
         "ALL",
         "--security-opt",
         "no-new-privileges",
+        "--http-proxy=false",
         "--env-file",
         "${HOME}/workspace/personal/mcp-infra/generated/env/.env.gerrit",
-        "mcp-infra/gerrit:latest"
+        "localhost/mcp-infra/gerrit:latest"
       ]
     }
   }

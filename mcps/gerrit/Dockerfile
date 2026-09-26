@@ -1,4 +1,4 @@
-# Gerrit MCP image. Built FROM the hardened mcp-infra/base-python.
+# Gerrit MCP image. Built FROM the hardened base-python.
 # Uses Google's gerrit-mcp-server (gerrit.googlesource.com), pinned to a
 # specific commit. The upstream expects a JSON config file; our entrypoint.py
 # renders one to /tmp at container start so the env-file scoping pattern
@@ -16,7 +16,7 @@
 # "Last bumped" note.
 #
 # Last bumped: 2026-04-25 against commit 82637684...
-FROM mcp-infra/base-python:latest
+FROM localhost/mcp-infra/base-python:latest
 
 ARG GERRIT_MCP_COMMIT=82637684fde03080d9d959afc86703a307a05a81
 ARG GERRIT_MCP_REPO=https://gerrit.googlesource.com/gerrit-mcp-server

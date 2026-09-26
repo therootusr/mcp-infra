@@ -2,6 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-05-23
+- **Amended:** 2026-09-24 by [ADR-0004](0004-container-runtime-podman.md) —
+  rootless Podman replaces Docker; read `docker run` below as the
+  `podman run` in `agent-snippets/`.
 
 ## Context
 
@@ -76,11 +79,12 @@ When triggered, the migration is bounded:
 1. Add `mcp-proxy` (or equivalent stdio↔HTTP bridge) to the base image, or
    for upstreams that already support HTTP natively (Google's
    `gerrit-mcp-server` for example), invoke their HTTP server directly.
-2. Add a `compose.yaml` with one long-lived service per MCP, exposing
-   `127.0.0.1:<port>` only.
-3. Regenerate `agent-snippets/` to point at URLs instead of `docker run`
+2. Add one Quadlet unit per MCP
+   (`~/.config/containers/systemd/<mcp>.container`) publishing
+   `127.0.0.1:<port>` only. No third-party compose tool.
+3. Regenerate `agent-snippets/` to point at URLs instead of `podman run`
    commands.
-4. Add `scripts/up` / `scripts/down` for lifecycle.
+4. Manage lifecycle with `systemctl --user start|stop <mcp>`.
 
 What survives unchanged: every `Dockerfile`, the env-rendering script,
 the manifest, the master env file. The user-visible delta on the agent

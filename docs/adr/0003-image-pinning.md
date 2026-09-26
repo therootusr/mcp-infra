@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-05-23
+- **Amended:** 2026-09-24 by [ADR-0004](0004-container-runtime-podman.md) —
+  base images are fully qualified (`docker.io/library/...`).
 
 ## Context
 
@@ -19,8 +21,8 @@ Three layers of pinning, applied consistently:
    line, with the floating tag retained in a comment for human reference.
    Example:
    ```dockerfile
-   # Last bumped: 2026-05-23 against python:3.12-slim
-   FROM python:3.12-slim@sha256:090ba77e2958f6af52a5341f788b50b032dd4ca28377d2893dcf1ecbdfdfe203
+   # Last bumped: 2026-05-23 against docker.io/library/python:3.12-slim
+   FROM docker.io/library/python:3.12-slim@sha256:090ba77e2958f6af52a5341f788b50b032dd4ca28377d2893dcf1ecbdfdfe203
    ```
 2. **PyPI / npm packages** — pinned by exact version (`==X.Y.Z` or
    `@X.Y.Z`). Example:
