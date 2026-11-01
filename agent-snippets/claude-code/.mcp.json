@@ -1,76 +1,16 @@
 {
   "mcpServers": {
     "jira": {
-      "type": "stdio",
-      "command": "podman",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--pull=never",
-        "--sig-proxy=false",
-        "--log-driver=none",
-        "--read-only",
-        "--read-only-tmpfs=false",
-        "--tmpfs",
-        "/tmp:rw,noexec,nosuid,nodev",
-        "--cap-drop",
-        "ALL",
-        "--security-opt",
-        "no-new-privileges",
-        "--http-proxy=false",
-        "--env-file",
-        "${HOME}/workspace/personal/mcp-infra/generated/env/.env.jira",
-        "localhost/mcp-infra/jira:latest"
-      ]
+      "type": "http",
+      "url": "http://127.0.0.1:8101/mcp"
     },
     "confluence": {
-      "type": "stdio",
-      "command": "podman",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--pull=never",
-        "--sig-proxy=false",
-        "--log-driver=none",
-        "--read-only",
-        "--read-only-tmpfs=false",
-        "--tmpfs",
-        "/tmp:rw,noexec,nosuid,nodev",
-        "--cap-drop",
-        "ALL",
-        "--security-opt",
-        "no-new-privileges",
-        "--http-proxy=false",
-        "--env-file",
-        "${HOME}/workspace/personal/mcp-infra/generated/env/.env.confluence",
-        "localhost/mcp-infra/confluence:latest"
-      ]
+      "type": "http",
+      "url": "http://127.0.0.1:8102/mcp"
     },
     "gerrit": {
-      "type": "stdio",
-      "command": "podman",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--pull=never",
-        "--sig-proxy=false",
-        "--log-driver=none",
-        "--read-only",
-        "--read-only-tmpfs=false",
-        "--tmpfs",
-        "/tmp:rw,noexec,nosuid,nodev",
-        "--cap-drop",
-        "ALL",
-        "--security-opt",
-        "no-new-privileges",
-        "--http-proxy=false",
-        "--env-file",
-        "${HOME}/workspace/personal/mcp-infra/generated/env/.env.gerrit",
-        "localhost/mcp-infra/gerrit:latest"
-      ]
+      "type": "http",
+      "url": "http://127.0.0.1:8103/mcp"
     }
   }
 }

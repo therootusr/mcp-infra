@@ -1,14 +1,8 @@
-# OpenAI Codex CLI config snippet. Append to ~/.codex/config.toml.
-# Substitute {{REPO_ROOT}} with the absolute path to this repo.
-
 [mcp_servers.jira]
-command = "podman"
-args = ["run", "-i", "--rm", "--pull=never", "--sig-proxy=false", "--log-driver=none", "--read-only", "--read-only-tmpfs=false", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--http-proxy=false", "--env-file", "{{REPO_ROOT}}/generated/env/.env.jira", "localhost/mcp-infra/jira:latest"]
+url = "http://127.0.0.1:8101/mcp"
 
 [mcp_servers.confluence]
-command = "podman"
-args = ["run", "-i", "--rm", "--pull=never", "--sig-proxy=false", "--log-driver=none", "--read-only", "--read-only-tmpfs=false", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--http-proxy=false", "--env-file", "{{REPO_ROOT}}/generated/env/.env.confluence", "localhost/mcp-infra/confluence:latest"]
+url = "http://127.0.0.1:8102/mcp"
 
 [mcp_servers.gerrit]
-command = "podman"
-args = ["run", "-i", "--rm", "--pull=never", "--sig-proxy=false", "--log-driver=none", "--read-only", "--read-only-tmpfs=false", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--http-proxy=false", "--env-file", "{{REPO_ROOT}}/generated/env/.env.gerrit", "localhost/mcp-infra/gerrit:latest"]
+url = "http://127.0.0.1:8103/mcp"

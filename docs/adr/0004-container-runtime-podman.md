@@ -3,6 +3,11 @@
 - **Status:** Accepted
 - **Date:** 2026-09-24
 - **Amends:** ADR-0001 (invocation), ADR-0002 (env-only guarantee), ADR-0003 (registry qualification)
+- **Amended:** 2026-10-24 by [ADR-0005](0005-transport-streamable-http.md) —
+  MCPs served over HTTP run detached from `scripts/mcps.sh`, which holds
+  their `podman run` flags, without `-i` and `--sig-proxy=false`: they exit
+  on SIGTERM, and agents don't receive their stderr. Both flags still apply
+  to stdio MCPs.
 
 ## Context
 

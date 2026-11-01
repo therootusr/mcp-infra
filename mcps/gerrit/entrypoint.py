@@ -1,25 +1,15 @@
 #!/usr/bin/env python3
 """Entrypoint for the Gerrit MCP container.
 
-Renders /tmp/gerrit_config.json from env vars, then exec's Google's
-gerrit-mcp-server in stdio mode. The upstream's main.py reads its config from
-the path in GERRIT_CONFIG_PATH (or a default in the install directory); we
-set GERRIT_CONFIG_PATH=/tmp/gerrit_config.json so the container's read-only
-rootfs stays intact (/tmp is the only writable mount, via --tmpfs /tmp).
+gerrit-mcp-server reads its config from a JSON file, not env vars. Render one
+into /tmp, the only writable path, from the scoped env file's GERRIT_* vars,
+then exec the upstream server as Streamable HTTP on 0.0.0.0:8000 at /mcp.
 
-Upstream also appends to a hardcoded server.log at the install root and
-exposes no env/CLI knob to relocate it. The Dockerfile pre-creates
-/opt/gerrit-mcp-server/server.log as a symlink to /tmp/server.log so that
-write lands on the tmpfs mount instead of failing on the read-only rootfs.
-
-Env vars consumed:
-  GERRIT_EXTERNAL_URL    (required) e.g. https://gerrit.example.org/
-  GERRIT_NAME            (optional) display name for the host (default "default")
-  GERRIT_INTERNAL_URL    (optional) alternate URL (e.g. behind a proxy)
-  GERRIT_AUTH_TYPE       (optional) "http_basic" (default), "git_cookies", "gob_curl"
-  GERRIT_USERNAME        (http_basic auth) account username
-  GERRIT_AUTH_TOKEN      (http_basic auth) token from Gerrit HTTP Credentials
-  GERRIT_GITCOOKIES_PATH (git_cookies auth) path inside the container
+0.0.0.0 because rootless Podman delivers published-port traffic to the
+container's non-loopback address. It doesn't disable upstream's Host/Origin
+checks (loopback names only): the mcp SDK derives them when the server object
+is built with its default 127.0.0.1 host, and --host only changes the address
+uvicorn binds.
 """
 from __future__ import annotations
 
@@ -85,7 +75,7 @@ def main() -> None:
     os.environ["GERRIT_CONFIG_PATH"] = CONFIG_PATH
     os.environ["PYTHONPATH"] = REPO_PATH
 
-    os.execv(VENV_PYTHON, [VENV_PYTHON, MAIN_PY, "stdio"])
+    os.execv(VENV_PYTHON, [VENV_PYTHON, MAIN_PY, "--host", "0.0.0.0", "--port", "8000"])
 
 
 if __name__ == "__main__":

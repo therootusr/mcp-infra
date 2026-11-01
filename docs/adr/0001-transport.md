@@ -3,8 +3,11 @@
 - **Status:** Accepted
 - **Date:** 2026-05-23
 - **Amended:** 2026-09-24 by [ADR-0004](0004-container-runtime-podman.md) —
-  rootless Podman replaces Docker; read `docker run` below as the
-  `podman run` in `agent-snippets/`.
+  rootless Podman replaces Docker; read `docker run` below as `podman run`.
+- **Amended:** 2026-10-24 by [ADR-0005](0005-transport-streamable-http.md) —
+  Streamable HTTP is now the preferred transport. This per-session stdio
+  pattern remains available for upstreams without native Streamable HTTP,
+  and the rejection of mixed transports below no longer holds.
 
 ## Context
 
