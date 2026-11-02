@@ -37,11 +37,11 @@ The generic-MCP ecosystem is uneven. Today this repo uses:
 
 | Component | Path | Purpose |
 | --- | --- | --- |
-| Manifest | `manifests/mcps.yaml` | Single source of truth: per-MCP image, transport, host port, env keys (required + optional) |
+| Manifest | `manifests/mcps.yaml` | Single source of truth: per-MCP image, transport, host port, env keys (required + optional), and an optional master-key prefix for instances that share an image |
 | Master env | `env/.env.master` (gitignored) | All MCP credentials in one place; never read directly by containers |
 | Env example | `env/env.master.example` (visible) | Template documenting required + optional keys |
 | Env renderer | `scripts/render-envs.py` | Reads master + manifest; errors on missing required keys; writes per-MCP env files into `generated/env/` |
-| Image builder | `scripts/build-images.sh` | Builds base images first, then each MCP image with `podman build`, tagging under `localhost/mcp-infra/` |
+| Image builder | `scripts/build-images.sh` | Builds base images first, then each distinct MCP image once (from its manifest `image.dockerfile`) with `podman build`, tagging under `localhost/mcp-infra/` |
 | MCP lifecycle | `scripts/mcps.sh` | `up` / `down` / `status` / `fg`: runs each MCP container (detached, or attached for `fg`) with the hardening flags, published on `127.0.0.1:<port>` |
 | Logging library | `scripts/lib/logging.sh` | `f_log_info` / `f_log_warn` / `f_log_error` / `f_log_fatal` for bash scripts in scripts/ |
 | Base images | `images/base-python/Dockerfile` (Python only today; `base-node` later) | Hardening defaults, non-root user, minimal toolchain |
@@ -57,7 +57,7 @@ scripts/mcps.sh up
    |
    |  podman run -d --replace --rm --read-only ... \
    |    --env-file generated/env/.env.<mcp> \
-   |    --publish 127.0.0.1:<port>:8000 localhost/mcp-infra/<mcp>:latest
+   |    --publish 127.0.0.1:<port>:8000 <the MCP's image.tag>
    v
 one long-lived rootless container per MCP: the MCP server listens on
 port 8000 inside it and reads credentials from env vars (--env-file)
@@ -107,7 +107,7 @@ available for an upstream without native Streamable HTTP.
 | Tool output retained on the host | Runtime logs of container stdout/stderr (issues, pages, diffs) outliving `--rm` | `--log-driver=none` |
 | Any local process, or another user on the VM | Connects to `127.0.0.1:<port>` and calls tools with your credentials | **Accepted** (no client token; ADR-0005). Ports are published on loopback only, so nothing off the VM can connect |
 | Web page in a browser (DNS rebinding) | Makes the browser send requests to `127.0.0.1:<port>` | Each server validates `Host` and `Origin`: a non-loopback `Host` gets 421, a foreign `Origin` 403 |
-| Port forwarded off the VM | Cursor / VS Code Remote-SSH auto-forwards 8101–8103 to the laptop's localhost, where the laptop's processes can reach them | Publish on 127.0.0.1 only; turn off auto-forwarding for these ports (README) |
+| Port forwarded off the VM | Cursor / VS Code Remote-SSH auto-forwards the servers' 81xx ports to the laptop's localhost, where the laptop's processes can reach them | Publish on 127.0.0.1 only; turn off auto-forwarding for 8100–8199 (README) |
 | A client sending its own Atlassian URL or credentials in request headers | Makes Confluence tools appear in the Jira container (or vice versa), breaking per-product scoping | `IGNORE_HEADER_AUTH=true` in the Atlassian images |
 | State shared across agents | A poisoned cache or session in a long-lived container affects every agent until it restarts | Read-only rootfs (only `/tmp` is writable, in memory); `scripts/mcps.sh up <name>` replaces the container with a fresh one. **Accepted:** state lives as long as the container (ADR-0005) |
 | Compromised host kernel | Escape via shared kernel | **Out of scope.** Container isolation is not a security boundary against a compromised kernel. |
@@ -147,6 +147,8 @@ env/.env.master (gitignored, mode 0600 strongly recommended)
        |  scripts/render-envs.py reads master + manifests/mcps.yaml
        |  - required keys missing/empty -> non-zero exit with the missing keys named
        |  - optional keys missing/empty -> silently skipped
+       |  - master_key_prefix P -> key K is read as PK and written as K
+       |  - two entries reading the same master key -> non-zero exit, nothing written
        v
 generated/env/.env.<mcp>  (gitignored, mode 0600, scoped to that MCP)
        |
@@ -159,6 +161,16 @@ The master file never enters a container. The renderer enforces scoping by
 construction: a container can only see the keys its manifest entry declares.
 The manifest's `env_keys: {required, optional}` split is the audit trail —
 diffing it is how you review changes to which container can see which secret.
+An aliased `env_keys` block (`*jira_env_keys`) applies to every entry that
+uses it.
+
+Instances of one image keep separate credentials in the one master file
+through `master_key_prefix`: `jira-2` (prefix `JIRA2_`, the manifest's
+commented-out example) reads `JIRA2_JIRA_URL` and its container receives
+`JIRA_URL`, while `jira` (no prefix) reads `JIRA_URL` itself. Neither entry
+can read the other's keys: the renderer exits when two entries read the same
+master key, so an instance added without its own prefix can't quietly get the
+original's credentials.
 
 ## Gerrit env-to-config shim
 
@@ -248,7 +260,8 @@ re-rendering env files or rebuilding images, run `scripts/mcps.sh up` (or
    (ADR-0005); `scripts/mcps.sh` runs only HTTP MCPs today, and these
    steps cover those.
 3. Add a manifest entry under `mcps.<name>` declaring image
-   (`tag: localhost/mcp-infra/<name>:<version>`),
+   (`tag: localhost/mcp-infra/<name>:<version>`,
+   `dockerfile: mcps/<name>/Dockerfile`),
    `transport: streamable-http`, a free host `port:` (next in the 81xx
    range), and env_keys split into `required:` / `optional:`.
 4. Add the keys to `env/env.master.example` with comments distinguishing
@@ -257,6 +270,9 @@ re-rendering env files or rebuilding images, run `scripts/mcps.sh up` (or
    `agent-snippets/<agent>/`.
 6. Build and start it: `scripts/build-images.sh <name>`, then
    `scripts/mcps.sh up <name>`.
+
+To run another instance of an existing MCP (e.g. a second Jira site), reuse
+its image instead; see "Adding another instance of an MCP" in the README.
 
 ### Rebuilding after upgrades
 

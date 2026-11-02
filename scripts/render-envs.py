@@ -7,6 +7,11 @@ For each MCP entry in the manifest:
   - Optional env keys are silently skipped if missing or empty.
   - The rendered file at generated/env/.env.<name> contains only the keys
     declared (required + non-empty optional) for that MCP.
+  - With `master_key_prefix: P`, each key K is read from the master as PK and
+    written as K, so instances sharing an image keep separate credentials.
+  - Two entries that read the same master key cause a non-zero exit before
+    any file is written: an instance without its own prefix would otherwise
+    get another entry's credentials.
 """
 from __future__ import annotations
 
@@ -44,44 +49,67 @@ def parse_env_file(path: Path) -> dict[str, str]:
     return env
 
 
+def master_key_prefix(name: str, mcp: dict) -> str:
+    prefix = mcp.get("master_key_prefix") or ""
+    if not isinstance(prefix, str):
+        sys.exit(f"error: MCP '{name}' manifest: master_key_prefix must be a string")
+    return prefix
+
+
+def check_master_keys_unshared(mcps: dict[str, dict]) -> None:
+    """Exit if two MCPs read the same key from the master."""
+    readers: dict[str, str] = {}
+    for name, mcp in mcps.items():
+        env_keys = mcp.get("env_keys") or {}
+        declared = (env_keys.get("required") or []) + (env_keys.get("optional") or [])
+        prefix = master_key_prefix(name, mcp)
+        keys = {prefix + k for k in declared}
+        shared = sorted(keys & readers.keys())
+        if shared:
+            sys.exit(
+                f"error: MCPs '{readers[shared[0]]}' and '{name}' both read these "
+                f"keys from env/.env.master: {', '.join(shared)}. Give '{name}' "
+                "its own master_key_prefix."
+            )
+        readers.update(dict.fromkeys(keys, name))
+
+
 def render_one(name: str, mcp: dict, master: dict[str, str]) -> tuple[Path, int]:
     env_keys = mcp.get("env_keys") or {}
     required: list[str] = env_keys.get("required") or []
     optional: list[str] = env_keys.get("optional") or []
     require_one_of: list[list[str]] = env_keys.get("require_one_of") or []
+    prefix = master_key_prefix(name, mcp)
+    values = {k: master.get(prefix + k, "") for k in required + optional}
 
-    missing = [k for k in required if master.get(k, "") == ""]
+    missing = [prefix + k for k in required if values[k] == ""]
     if missing:
         sys.exit(
             f"error: MCP '{name}' requires keys missing or empty in env/.env.master: "
             + ", ".join(missing)
         )
 
-    declared = set(required) | set(optional)
     for group in require_one_of:
         for k in group:
-            if k not in declared:
+            if k not in values:
                 sys.exit(
                     f"error: MCP '{name}' manifest: require_one_of references "
                     f"key {k!r} that is not in `required:` or `optional:`"
                 )
 
     if require_one_of and not any(
-        all(master.get(k, "") != "" for k in group) for group in require_one_of
+        all(values[k] != "" for k in group) for group in require_one_of
     ):
         groups_desc = " OR ".join(
-            "(" + " + ".join(group) + ")" for group in require_one_of
+            "(" + " + ".join(prefix + k for k in group) + ")"
+            for group in require_one_of
         )
         sys.exit(
             f"error: MCP '{name}' requires one of these auth groups to be "
             f"fully set in env/.env.master: {groups_desc}"
         )
 
-    selected: dict[str, str] = {k: master[k] for k in required}
-    for k in optional:
-        v = master.get(k, "")
-        if v != "":
-            selected[k] = v
+    selected = {k: v for k, v in values.items() if v != ""}
 
     out_path = OUT_DIR / f".env.{name}"
     lines = [
@@ -102,6 +130,7 @@ def main() -> None:
     mcps = manifest.get("mcps") or {}
     if not mcps:
         sys.exit("error: manifest has no `mcps` entries")
+    check_master_keys_unshared(mcps)
 
     master = parse_env_file(MASTER)
     OUT_DIR.mkdir(parents=True, exist_ok=True)

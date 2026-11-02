@@ -1,15 +1,22 @@
 # Source of truth for MCP server definitions.
 #
 # Read by scripts:
-#   mcps.<name>.image.tag  tagged by build-images.sh, run by mcps.sh
-#   mcps.<name>.port       mcps.sh publishes container port 8000 on
-#                          127.0.0.1:<port>
-#   mcps.<name>.env_keys   render-envs.py: `required` keys must be non-empty in
-#                          env/.env.master, `optional` ones are copied when
-#                          set, and one `require_one_of` group must be fully
-#                          set
-# Documentation only: description, image.base, image.dockerfile, transport
-# (every image serves Streamable HTTP on port 8000 at /mcp), version.
+#   mcps.<name>.image.tag          tagged by build-images.sh, run by mcps.sh
+#   mcps.<name>.image.dockerfile   build-images.sh builds each distinct
+#                                  image.tag once from it, with its directory
+#                                  as the build context
+#   mcps.<name>.port               mcps.sh publishes container port 8000 on
+#                                  127.0.0.1:<port>
+#   mcps.<name>.env_keys           render-envs.py: `required` keys must be
+#                                  non-empty in env/.env.master, `optional`
+#                                  ones are copied when set, and one
+#                                  `require_one_of` group must be fully set
+#   mcps.<name>.master_key_prefix  optional; render-envs.py reads each key K
+#                                  from env/.env.master as <prefix>K and
+#                                  writes it as K, so entries sharing an image
+#                                  keep separate credentials. It fails if two
+#                                  entries read the same master key
+# Documentation only: description, image.base, transport, version.
 #
 # The top-level `version: 1` marker is reserved for future compat-breaking
 # schema changes; no code reads it today.
@@ -21,13 +28,13 @@ mcps:
       Generic Atlassian Jira MCP via sooperset/mcp-atlassian. Container is
       given only Jira credentials, so only Jira tools register
       (mcp-atlassian gates tool registration on which credentials are present).
-    image:
+    image: &jira_image
       tag: localhost/mcp-infra/jira:0.23.1
       base: localhost/mcp-infra/base-python
       dockerfile: mcps/jira/Dockerfile
     transport: streamable-http
     port: 8101
-    env_keys:
+    env_keys: &jira_env_keys
       required:
         - JIRA_URL
       optional:
@@ -37,6 +44,22 @@ mcps:
       require_one_of:
         - [JIRA_USERNAME, JIRA_API_TOKEN]   # Cloud
         - [JIRA_PERSONAL_TOKEN]             # Server/DC
+
+  # Example: a second instance of jira against another site. It reuses the
+  # jira image and env_keys and reads JIRA2_-prefixed keys from
+  # env/.env.master. Left commented out because render-envs.py fails on an
+  # entry whose required keys are unset. This file is checked in, so keep
+  # instance names free of org or site names (README).
+  #
+  # jira-2:
+  #   description: |
+  #     Second Jira: the jira image with its own credentials, read from
+  #     JIRA2_-prefixed keys in env/.env.master.
+  #   image: *jira_image
+  #   transport: streamable-http
+  #   port: 8104
+  #   master_key_prefix: JIRA2_
+  #   env_keys: *jira_env_keys
 
   confluence:
     description: |

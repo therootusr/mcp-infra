@@ -80,13 +80,14 @@ scripts/mcps.sh fg <name>         # run one in the foreground (Troubleshooting)
   [`docs/known-issues.md`](docs/known-issues.md)). The Cursor IDE, Claude
   Code and Codex do.
 - **Remote-SSH port forwarding**: if you reach this VM through Cursor or
-  VS Code Remote-SSH, check the Ports panel. Auto-forwarding 8101–8103 would
-  expose the servers to every process on your laptop. Stop any such
-  forwarding and turn it off in your settings:
+  VS Code Remote-SSH, check the Ports panel. Auto-forwarding the servers'
+  81xx ports (from `manifests/mcps.yaml`) would expose them to every process
+  on your laptop. Stop any such forwarding and turn it off in your settings
+  for the whole range, so ports added later are covered too:
 
   ```json
   "remote.portsAttributes": {
-    "8101-8103": { "onAutoForward": "ignore" }
+    "8100-8199": { "onAutoForward": "ignore" }
   }
   ```
 
@@ -151,6 +152,7 @@ or a foreign `Origin`, so web pages can't reach them through DNS rebinding
    `0.0.0.0:8000` at `/mcp` with the server's Host/Origin checks on.
 2. Add the MCP under `mcps.<name>` in `manifests/mcps.yaml` with
    `image.tag: localhost/mcp-infra/<name>:<version>`,
+   `image.dockerfile: mcps/<name>/Dockerfile`,
    `transport: streamable-http`, a free `port:` (next in the 81xx range) and
    `env_keys: {required, optional}`.
 3. Add the needed keys to the git-ignored copy derived from
@@ -159,6 +161,44 @@ or a foreign `Origin`, so web pages can't reach them through DNS rebinding
    `agent-snippets/<agent>/` file.
 5. Build and start: `scripts/build-images.sh <name>`, then
    `scripts/mcps.sh up <name>`.
+
+## Adding another instance of an MCP
+
+To run a second server of an existing MCP against another site, such as a
+second Jira, add a manifest entry that reuses its image. The commented-out
+`jira-2` entry in `manifests/mcps.yaml` is the worked example. This repo is
+checked in, so keep instance names and prefixes free of org or site names.
+
+1. Add `mcps.<name>` to `manifests/mcps.yaml` (or uncomment `jira-2`) with
+   the original's `image` and `env_keys` by YAML alias
+   (`image: *jira_image`, `env_keys: *jira_env_keys`), a free `port:` (next
+   in the 81xx range) and a `master_key_prefix:` such as `JIRA2_`.
+2. Add the prefixed keys (`JIRA2_JIRA_URL`, ...) to your `env/.env.master`.
+   The container still receives the unprefixed names (`JIRA_URL`, ...).
+3. Add a URL entry (`http://127.0.0.1:<port>/mcp`) to your local agent
+   config, not to `agent-snippets/`. See "Hosted MCPs and per-site names"
+   below for naming it.
+4. Render and start: `scripts/render-envs.py`, then
+   `scripts/mcps.sh up <name>`. No image build is needed.
+
+## Hosted MCPs and per-site names
+
+Hosted servers such as Atlassian's (`https://mcp.atlassian.com/v2/mcp`) are
+not run by this repo, so they don't go in `agent-snippets/`. Add them to
+your local agent config instead: `claude mcp add --scope user --transport
+http <name> <url>` or your copy of the Claude Code snippet,
+`~/.codex/config.toml`, or `~/.cursor/mcp.json`. With OAuth, Atlassian's
+consent screen grants one site, so plan on one entry per site: the same URL
+under different names.
+
+When two servers expose the same tools (a second Jira, or one hosted entry
+per site), the agent tells them apart mainly by the server name in your
+config, since their tool descriptions are identical. Those local names
+aren't checked in, so they can name the org or site; the name in
+`manifests/mcps.yaml` doesn't have to match. If the names alone don't make
+it clear, add a line to a local instructions file (such as
+`~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`) saying which server holds
+which project keys.
 
 ## Future work
 
