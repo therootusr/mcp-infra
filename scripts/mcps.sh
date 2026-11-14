@@ -35,10 +35,14 @@ function f_load_manifest() {
   out="$(python3 -c "
 import sys, yaml
 m = yaml.safe_load(open('manifests/mcps.yaml')) or {}
+ports = {}
 for name, mcp in (m.get('mcps') or {}).items():
     port = (mcp or {}).get('port')
     if not isinstance(port, int):
         sys.exit(f'manifests/mcps.yaml: mcps.{name}.port must be an integer')
+    other = ports.setdefault(port, name)
+    if other != name:
+        sys.exit(f'manifests/mcps.yaml: mcps.{other} and mcps.{name} both use port {port}')
     print(name, mcp['image']['tag'], port)
 ")"
   while read -r name image port; do
