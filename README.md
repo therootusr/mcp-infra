@@ -122,9 +122,9 @@ mcp-infra/
 
 All built images live under `localhost/mcp-infra/`:
 - `localhost/mcp-infra/base-python:latest`
-- `localhost/mcp-infra/jira:0.23.1` (also tagged `:latest`)
-- `localhost/mcp-infra/confluence:0.23.1` (also tagged `:latest`)
-- `localhost/mcp-infra/gerrit:e22d6dd` (also tagged `:latest`)
+- `localhost/mcp-infra/jira:0.23.1`
+- `localhost/mcp-infra/confluence:0.23.1`
+- `localhost/mcp-infra/gerrit:e22d6dd`
 
 Podman keeps local builds under `localhost/`. The `mcp-infra/` part avoids
 collisions with other "mcp-*" image stacks (e.g., an org-internal

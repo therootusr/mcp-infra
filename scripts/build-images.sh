@@ -57,17 +57,15 @@ function f_build_base() {
 }
 
 function f_build_image() {
-  local -r version_tag="$1"
+  local -r tag="$1"
   local -r dockerfile="$2"
-  local -r latest_tag="${version_tag%:*}:latest"
-  f_log_info "building MCP image: ${version_tag} (also tagged ${latest_tag})"
+  f_log_info "building MCP image: ${tag}"
   # MCP images only build FROM the local bases built above, so never pull.
   # Keep it one token: a bare --pull means "always" in podman build.
   podman build \
     --pull=never \
     --file "${dockerfile}" \
-    --tag "${version_tag}" \
-    --tag "${latest_tag}" \
+    --tag "${tag}" \
     "$(dirname "${dockerfile}")"
 }
 
