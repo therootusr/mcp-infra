@@ -6,7 +6,9 @@
 #                                  image.tag once from it, with its directory
 #                                  as the build context
 #   mcps.<name>.port               mcps.sh publishes container port 8000 on
-#                                  127.0.0.1:<port>
+#                                  127.0.0.1:<port>; render-snippets.sh puts
+#                                  http://127.0.0.1:<port>/mcp in the agent
+#                                  configs
 #   mcps.<name>.env_keys           render-envs.py: `required` keys must be
 #                                  non-empty in env/.env.master, `optional`
 #                                  ones are copied when set, and one
@@ -16,7 +18,13 @@
 #                                  writes it as K, so entries sharing an image
 #                                  keep separate credentials. It fails if two
 #                                  entries read the same master key
+#   hosted.<name>.url              render-snippets.sh puts it in the agent
+#                                  configs as is
 # Documentation only: description, image.base, transport, version.
+#
+# render-snippets.sh lists every `mcps` and `hosted` entry in the agent
+# configs under its name here, or under the names that MCP_NAMES_<NAME>
+# sets in env/.env.master. manifests/agents.cue holds its rules.
 #
 # The top-level `version: 1` marker is reserved for future compat-breaking
 # schema changes; no code reads it today.
@@ -104,3 +112,14 @@ mcps:
         - GERRIT_USERNAME
         - GERRIT_AUTH_TOKEN
         - GERRIT_GITCOOKIES_PATH
+
+# Servers this repo doesn't run: agents connect to `url` directly. An entry
+# takes `url` and `description` only. This file is checked in, so keep these
+# names free of org or site names too.
+hosted:
+  atlassian:
+    description: |
+      Atlassian's hosted MCP. The agent signs in with OAuth, and one consent
+      covers one site: for several sites, list one name per site in
+      MCP_NAMES_ATLASSIAN (env/env.master.example).
+    url: https://mcp.atlassian.com/v2/mcp

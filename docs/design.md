@@ -37,8 +37,8 @@ The generic-MCP ecosystem is uneven. Today this repo uses:
 
 | Component | Path | Purpose |
 | --- | --- | --- |
-| Manifest | `manifests/mcps.yaml` | Single source of truth: per-MCP image, transport, host port, env keys (required + optional), and an optional master-key prefix for instances that share an image |
-| Master env | `env/.env.master` (gitignored) | All MCP credentials in one place; never read directly by containers |
+| Manifest | `manifests/mcps.yaml` | Single source of truth: per-MCP image, transport, host port, env keys (required + optional), and an optional master-key prefix for instances that share an image; also the URLs of hosted MCPs this repo only lists |
+| Master env | `env/.env.master` (gitignored) | All MCP credentials in one place; never read directly by containers. Also the local server names for agent configs (`MCP_NAMES_<NAME>`) |
 | Env example | `env/env.master.example` (visible) | Template documenting required + optional keys |
 | Env renderer | `scripts/render-envs.py` | Reads master + manifest; errors on missing required keys; writes per-MCP env files into `generated/env/` |
 | Image builder | `scripts/build-images.sh` | Builds base images first, then each distinct MCP image once (from its manifest `image.dockerfile`) with `podman build`, tagging under `localhost/mcp-infra/` |
@@ -47,7 +47,7 @@ The generic-MCP ecosystem is uneven. Today this repo uses:
 | Base images | `images/base-python/Dockerfile` (Python only today; `base-node` later) | Hardening defaults, non-root user, minimal toolchain |
 | MCP images | `mcps/<name>/Dockerfile` | Thin wrappers on a base; install the MCP package, set entrypoint |
 | Gerrit entrypoint shim | `mcps/gerrit/entrypoint.py` | Renders `/tmp/gerrit_config.json` from env vars then `execv`'s the upstream server in HTTP mode |
-| Agent snippets | `agent-snippets/<agent>/...` | Hand-written examples pointing each agent at the servers' URLs |
+| Agent config renderer | `scripts/render-snippets.sh`, `manifests/agents.cue` | Writes each agent's MCP config into `generated/agents/` from the manifest; the CUE file holds the rules and the output shapes (see "Agent configs") |
 | ADRs | `docs/adr/000N-*.md` | Decisions of architectural weight |
 
 ## Request flow (shared Streamable HTTP)
@@ -64,7 +64,7 @@ port 8000 inside it and reads credentials from env vars (--env-file)
 
 AI agents (Claude Code, Cursor, Codex, ...), any number at once
    |
-   |  agent-snippet config: http://127.0.0.1:<port>/mcp
+   |  generated agent config: http://127.0.0.1:<port>/mcp
    |  MCP JSON-RPC in HTTP POSTs; responses as JSON or an SSE stream
    v
 127.0.0.1:<port> on the host -> rootless Podman port forwarding -> :8000
@@ -85,6 +85,36 @@ confluence 8102, gerrit 8103). See `docs/adr/0005-transport-streamable-http.md`
 for why this transport was chosen and what was rejected;
 `docs/adr/0001-transport.md` records the per-session stdio pattern, still
 available for an upstream without native Streamable HTTP.
+
+## Agent configs
+
+```
+manifests/mcps.yaml                     env/.env.master (gitignored)
+  mcps.<name>.port                        MCP_NAMES_<NAME>=<name>[,<name>...]
+  hosted.<name>.url                             |
+       |                                        |  only these lines are read
+       v                                        v
+scripts/render-snippets.sh: cue export manifests/agents.cue + the manifest
+       |  - a rule in agents.cue broken -> non-zero exit, nothing written
+       v
+generated/agents/<agent>/...  (gitignored; one MCP config per agent)
+```
+
+Each agent's config lists every server in the manifest: an MCP run here as
+`http://127.0.0.1:<port>/mcp`, and a `hosted` one, which this repo only
+lists, by its `url`. A hosted entry holds nothing but that URL, so it fits
+servers the agent signs in to by itself or that need no sign-in.
+
+The manifest is checked in, so its names stay free of org and site names.
+The names an agent sees can still say which site a server is for:
+`MCP_NAMES_<NAME>` in the master replaces a server's manifest name with one
+or more local names. Several names give one entry each with the same URL,
+which is how one hosted server is listed once per site.
+
+`manifests/agents.cue` states the rules as constraints: the fields an entry
+may have, the characters a name may use, and that no two servers end up
+with one name. `cue` reports a broken rule by the path of the value that
+breaks it, and the script then writes none of the files.
 
 ## Security
 
@@ -236,8 +266,9 @@ scripts/render-envs.py
 # 4. Start the servers (one container per MCP, shared by all agents)
 scripts/mcps.sh up
 
-# 5. Wire an agent — copy a snippet from agent-snippets/<agent>/ into the
-#    agent's MCP config. The snippets are plain URLs; nothing to substitute.
+# 5. Render the agent configs into generated/agents/, then wire an agent
+#    (README, "Wire each agent").
+scripts/render-snippets.sh
 ```
 
 A running container keeps the env file and image it started with. After
@@ -266,10 +297,10 @@ re-rendering env files or rebuilding images, run `scripts/mcps.sh up` (or
    range), and env_keys split into `required:` / `optional:`.
 4. Add the keys to `env/env.master.example` with comments distinguishing
    required vs optional.
-5. Add a URL entry (`http://127.0.0.1:<port>/mcp`) for each agent under
-   `agent-snippets/<agent>/`.
-6. Build and start it: `scripts/build-images.sh <name>`, then
+5. Build and start it: `scripts/build-images.sh <name>`, then
    `scripts/mcps.sh up <name>`.
+6. Re-render the agent configs: `scripts/render-snippets.sh` adds the
+   server from its manifest entry.
 
 To run another instance of an existing MCP (e.g. a second Jira site), reuse
 its image instead; see "Adding another instance of an MCP" in the README.
@@ -326,8 +357,6 @@ Items that would need to change to run this on macOS:
   (Gerrit already installs from upstream's `uv.lock`).
 - **Per-MCP egress allowlisting**: a Podman network with per-container
   outbound rules, scoped to the API host each MCP needs.
-- **`scripts/render-snippets`**: auto-generate `agent-snippets/` content from
-  `manifests/mcps.yaml` so adding a new MCP doesn't require copy-paste.
 - **Renovate / Dependabot**: auto-bump digest-pinned base images and pinned
   MCP package versions.
 - **macOS port**: see "macOS adaptation points" above; mostly mechanical.

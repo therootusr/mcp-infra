@@ -1,8 +1,0 @@
-[mcp_servers.jira]
-url = "http://127.0.0.1:8101/mcp"
-
-[mcp_servers.confluence]
-url = "http://127.0.0.1:8102/mcp"
-
-[mcp_servers.gerrit]
-url = "http://127.0.0.1:8103/mcp"

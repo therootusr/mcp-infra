@@ -8,12 +8,18 @@ In scope: Jira, Confluence, Gerrit.
 Out of scope: organization-internal MCP servers — those live in a separate
 repo.
 
+The manifest also lists hosted MCP servers that this repo doesn't run, so
+each agent's MCP config is generated from one checked-in file.
+
 For the full architecture, threat model, and ADRs see [`docs/design.md`](docs/design.md).
 
 ## Prerequisites
 
 - Rootless Podman ≥ 6.0, first on `PATH` (scripts call `podman` by name).
 - `python3` with PyYAML, and `curl`.
+- [CUE](https://cuelang.org/docs/introduction/installation/) (`cue`), for
+  `scripts/render-snippets.sh` only. Tested with v0.18.0, e.g.
+  `go install cuelang.org/go/cmd/cue@v0.18.0`.
 - Build images and run `scripts/mcps.sh` as the same user, not via `sudo`:
   rootless image stores are per-user.
 - Headless VM: `sudo loginctl enable-linger "$USER"` keeps Podman's runtime
@@ -40,20 +46,39 @@ scripts/render-envs.py
 scripts/mcps.sh up
 scripts/mcps.sh status
 
-# 5. Wire your AI agents. See "Wire each agent" below.
+# 5. Render the agent configs into generated/agents/, then wire your AI
+#    agents. See "Wire each agent" below.
+scripts/render-snippets.sh
 ```
 
 ## Wire each agent
 
-Copy the snippet from `agent-snippets/<agent>/` to the agent's MCP config,
-then restart the agent (or its MCP session) so the change is picked up. Some
-snippets are plain URLs (`http://127.0.0.1:<port>/mcp`) and work as-is.
+`scripts/render-snippets.sh` writes one MCP config per agent into
+`generated/agents/` (git-ignored). Each lists every server in
+`manifests/mcps.yaml`: the ones this repo runs as
+`http://127.0.0.1:<port>/mcp`, and the hosted ones by their URL. Re-run it
+after editing the manifest or the `MCP_NAMES_` keys in `env/.env.master`
+(see "Hosted MCPs and per-site names").
 
-| Agent | Copy from | Copy to |
+Put the generated file where the agent reads its MCP config, then restart
+the agent (or its MCP session) so the change is picked up.
+
+| Agent | Generated file | Goes to |
 | --- | --- | --- |
-| Claude Code | `agent-snippets/claude-code/.mcp.json` | `<project>/.mcp.json` (project-scoped, auto-loaded from the cwd) |
-| Cursor | `agent-snippets/cursor/mcp.json` | `~/.cursor/mcp.json` (user-scoped) **or** `<project>/.cursor/mcp.json` (project-scoped) |
-| Codex | `agent-snippets/codex/config.toml` | append to `~/.codex/config.toml` (user-scoped) |
+| Claude Code | `generated/agents/claude-code/.mcp.json` | `<project>/.mcp.json` (project-scoped, auto-loaded from the cwd) |
+| Cursor | `generated/agents/cursor/mcp.json` | `~/.cursor/mcp.json` (user-scoped) **or** `<project>/.cursor/mcp.json` (project-scoped) |
+| Codex | `generated/agents/codex/config.toml` | the `[mcp_servers.*]` tables of `~/.codex/config.toml` (user-scoped) |
+
+The two JSON files are complete configs. If the agent's config holds
+nothing but these servers, make it a symlink: a re-render rewrites the
+generated file in place, so there is nothing to copy afterwards.
+
+```sh
+ln -s "$PWD/generated/agents/claude-code/.mcp.json" <project>/.mcp.json
+```
+
+Otherwise copy the entries over after each render. Codex keeps its other
+settings in the same file, so its tables are always copied.
 
 Verify the MCPs are registered:
 - **Claude Code**: run `/mcp` inside the session.
@@ -102,15 +127,16 @@ scripts/mcps.sh fg <name>         # run one in the foreground (Troubleshooting)
 
 ```
 mcp-infra/
-├── manifests/mcps.yaml         # source of truth: per-MCP image/transport/port/env_keys
+├── manifests/mcps.yaml         # source of truth: per-MCP image/transport/port/env_keys, hosted MCP URLs
+├── manifests/agents.cue        # rules and shapes of the generated agent configs
 ├── images/base-python/         # hardened Python base image
 ├── mcps/{jira,confluence,gerrit}/  # per-MCP thin Dockerfiles (+ gerrit entrypoint shim)
 ├── env/env.master.example      # credential template (.env.master is gitignored)
-├── generated/                  # gitignored renderer output
-├── agent-snippets/{claude-code,cursor,codex}/  # per-agent MCP config examples
+├── generated/                  # gitignored renderer output: env/ and agents/
 ├── scripts/
 │   ├── build-images.sh
 │   ├── render-envs.py
+│   ├── render-snippets.sh      # per-agent MCP configs from the manifest
 │   ├── mcps.sh                 # start / stop / status of the MCP containers
 │   └── lib/logging.sh          # shared bash logging helper
 └── docs/
@@ -157,10 +183,10 @@ or a foreign `Origin`, so web pages can't reach them through DNS rebinding
    `env_keys: {required, optional}`.
 3. Add the needed keys to the git-ignored copy derived from
    `env/env.master.example`.
-4. Add a URL entry (`http://127.0.0.1:<port>/mcp`) to each
-   `agent-snippets/<agent>/` file.
-5. Build and start: `scripts/build-images.sh <name>`, then
+4. Build and start: `scripts/build-images.sh <name>`, then
    `scripts/mcps.sh up <name>`.
+5. Re-render the agent configs (`scripts/render-snippets.sh`): the new
+   server is added from the manifest as `http://127.0.0.1:<port>/mcp`.
 
 ## Adding another instance of an MCP
 
@@ -175,27 +201,38 @@ checked in, so keep instance names and prefixes free of org or site names.
    in the 81xx range) and a `master_key_prefix:` such as `JIRA2_`.
 2. Add the prefixed keys (`JIRA2_JIRA_URL`, ...) to your `env/.env.master`.
    The container still receives the unprefixed names (`JIRA_URL`, ...).
-3. Add a URL entry (`http://127.0.0.1:<port>/mcp`) to your local agent
-   config, not to `agent-snippets/`. See "Hosted MCPs and per-site names"
-   below for naming it.
-4. Render and start: `scripts/render-envs.py`, then
+3. Render and start: `scripts/render-envs.py`, then
    `scripts/mcps.sh up <name>`. No image build is needed.
+4. Re-render the agent configs (`scripts/render-snippets.sh`). To list the
+   instance under another name there, set `MCP_NAMES_<NAME>` first; see
+   "Hosted MCPs and per-site names" below.
 
 ## Hosted MCPs and per-site names
 
 Hosted servers such as Atlassian's (`https://mcp.atlassian.com/v2/mcp`) are
-not run by this repo, so they don't go in `agent-snippets/`. Add them to
-your local agent config instead: `claude mcp add --scope user --transport
-http <name> <url>` or your copy of the Claude Code snippet,
-`~/.codex/config.toml`, or `~/.cursor/mcp.json`. With OAuth, Atlassian's
-consent screen grants one site, so plan on one entry per site: the same URL
-under different names.
+not run by this repo, but they are listed in it. Add one under `hosted:` in
+`manifests/mcps.yaml` with its `url`, and `scripts/render-snippets.sh` puts
+it in every agent config. An entry is a URL and nothing else, which fits
+servers the agent signs in to by itself (OAuth) and ones without sign-in.
+
+A server appears in the agent configs under its manifest name. To change
+that on this machine, set `MCP_NAMES_<NAME>` in `env/.env.master` to a
+comma-separated list of names. `<NAME>` is the manifest name in upper case
+with `-` as `_`.
+
+```sh
+MCP_NAMES_JIRA_2=<name>                 # one name: lists jira-2 as <name>
+MCP_NAMES_ATLASSIAN=<name-1>,<name-2>   # several: one entry each, same URL
+```
+
+With OAuth, Atlassian's consent screen grants one site, so plan on one name
+per site. The manifest name is dropped unless the list includes it.
 
 When two servers expose the same tools (a second Jira, or one hosted entry
-per site), the agent tells them apart mainly by the server name in your
-config, since their tool descriptions are identical. Those local names
-aren't checked in, so they can name the org or site; the name in
-`manifests/mcps.yaml` doesn't have to match. If the names alone don't make
+per site), the agent tells them apart mainly by the server name in its
+config, since their tool descriptions are identical. `env/.env.master`
+isn't checked in, so the names set there can name the org or site; the
+names in `manifests/mcps.yaml` can't. If the names alone don't make
 it clear, add a line to a local instructions file (such as
 `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md`) saying which server holds
 which project keys.
@@ -209,5 +246,4 @@ which project keys.
 - MCP spec 2026-07-28, once the upstreams move to MCP SDK 2.x.
 - Lock files for the Atlassian images' transitive Python dependencies.
 - Per-MCP egress allowlisting.
-- `scripts/render-snippets` to auto-generate agent configs from the manifest.
 - Renovate / Dependabot for base-image and package-version bumps.
