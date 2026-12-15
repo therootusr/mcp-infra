@@ -55,7 +55,7 @@ function f_main() {
   local claude cursor codex
   claude="$(f_export claude json "${names}")"
   cursor="$(f_export cursor json "${names}")"
-  codex="$(f_export codex text "${names}")"
+  codex="$(f_export codex toml "${names}")"
 
   f_write "${OUT_DIR}/claude-code/.mcp.json" "${claude}"
   f_write "${OUT_DIR}/cursor/mcp.json" "${cursor}"

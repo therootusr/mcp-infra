@@ -1,13 +1,12 @@
 // Agent MCP configs, derived from mcps.yaml. scripts/render-snippets.sh
 // unifies this file with the manifest and exports `claude` and `cursor` as
-// JSON and `codex` as text. A manifest or name list that breaks a rule
+// JSON and `codex` as TOML. A manifest or name list that breaks a rule
 // below fails the export, so nothing is rendered from it.
 import "strings"
 
-// Server names are JSON keys and bare TOML keys; URLs go inside TOML
-// basic strings.
+// Server names are JSON keys and TOML table names.
 #Name: =~"^[A-Za-z0-9_-]+$"
-#URL:  =~#"^https?://[^\s"\\]+$"#
+#URL:  =~#"^https?://\S+$"#
 
 // What this file reads from the manifest.
 mcps:   close({[#Name]: {port!: int & >=1 & <=65535, ...}})
@@ -58,4 +57,4 @@ _servers: {
 
 claude: mcpServers: {for name, url in _servers {(name): {type: "http", "url": url}}}
 cursor: mcpServers: {for name, url in _servers {(name): {"url": url}}}
-codex: strings.Join([for name, url in _servers {"[mcp_servers.\(name)]\nurl = \"\(url)\""}], "\n\n")
+codex: mcp_servers: {for name, url in _servers {(name): {"url": url}}}

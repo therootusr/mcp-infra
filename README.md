@@ -78,7 +78,8 @@ ln -s "$PWD/generated/agents/claude-code/.mcp.json" <project>/.mcp.json
 ```
 
 Otherwise copy the entries over after each render. Codex keeps its other
-settings in the same file, so its tables are always copied.
+settings in the same file, so its tables are always copied; leave out the
+bare `[mcp_servers]` line if that file already has one.
 
 Verify the MCPs are registered:
 - **Claude Code**: run `/mcp` inside the session.
