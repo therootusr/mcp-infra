@@ -31,33 +31,37 @@
 version: 1
 
 mcps:
-  jira:
-    description: |
-      Generic Atlassian Jira MCP via sooperset/mcp-atlassian. Container is
-      given only Jira credentials, so only Jira tools register
-      (mcp-atlassian gates tool registration on which credentials are present).
-    image: &jira_image
-      tag: localhost/mcp-infra/jira:0.23.1
-      base: localhost/mcp-infra/base-python
-      dockerfile: mcps/jira/Dockerfile
-    transport: streamable-http
-    port: 8101
-    env_keys: &jira_env_keys
-      required:
-        - JIRA_URL
-      optional:
-        - JIRA_USERNAME
-        - JIRA_API_TOKEN
-        - JIRA_PERSONAL_TOKEN
-      require_one_of:
-        - [JIRA_USERNAME, JIRA_API_TOKEN]   # Cloud
-        - [JIRA_PERSONAL_TOKEN]             # Server/DC
+  # jira and confluence are commented out: not in use. No script builds,
+  # starts or lists a commented-out entry; uncomment one to bring it back.
+  #
+  # jira:
+  #   description: |
+  #     Generic Atlassian Jira MCP via sooperset/mcp-atlassian. Container is
+  #     given only Jira credentials, so only Jira tools register
+  #     (mcp-atlassian gates tool registration on which credentials are present).
+  #   image: &jira_image
+  #     tag: localhost/mcp-infra/jira:0.23.1
+  #     base: localhost/mcp-infra/base-python
+  #     dockerfile: mcps/jira/Dockerfile
+  #   transport: streamable-http
+  #   port: 8101
+  #   env_keys: &jira_env_keys
+  #     required:
+  #       - JIRA_URL
+  #     optional:
+  #       - JIRA_USERNAME
+  #       - JIRA_API_TOKEN
+  #       - JIRA_PERSONAL_TOKEN
+  #     require_one_of:
+  #       - [JIRA_USERNAME, JIRA_API_TOKEN]   # Cloud
+  #       - [JIRA_PERSONAL_TOKEN]             # Server/DC
 
   # Example: a second instance of jira against another site. It reuses the
   # jira image and env_keys and reads JIRA2_-prefixed keys from
   # env/.env.master. Left commented out because render-envs.py fails on an
-  # entry whose required keys are unset. This file is checked in, so keep
-  # instance names free of org or site names (README).
+  # entry whose required keys are unset. It needs the jira entry above
+  # uncommented too, for the two anchors it aliases. This file is checked
+  # in, so keep instance names free of org or site names (README).
   #
   # jira-2:
   #   description: |
@@ -69,26 +73,26 @@ mcps:
   #   master_key_prefix: JIRA2_
   #   env_keys: *jira_env_keys
 
-  confluence:
-    description: |
-      Generic Atlassian Confluence MCP. Same upstream package as Jira; only
-      Confluence credentials are provided to this container.
-    image:
-      tag: localhost/mcp-infra/confluence:0.23.1
-      base: localhost/mcp-infra/base-python
-      dockerfile: mcps/confluence/Dockerfile
-    transport: streamable-http
-    port: 8102
-    env_keys:
-      required:
-        - CONFLUENCE_URL
-      optional:
-        - CONFLUENCE_USERNAME
-        - CONFLUENCE_API_TOKEN
-        - CONFLUENCE_PERSONAL_TOKEN
-      require_one_of:
-        - [CONFLUENCE_USERNAME, CONFLUENCE_API_TOKEN]   # Cloud
-        - [CONFLUENCE_PERSONAL_TOKEN]                   # Server/DC
+  # confluence:
+  #   description: |
+  #     Generic Atlassian Confluence MCP. Same upstream package as Jira; only
+  #     Confluence credentials are provided to this container.
+  #   image:
+  #     tag: localhost/mcp-infra/confluence:0.23.1
+  #     base: localhost/mcp-infra/base-python
+  #     dockerfile: mcps/confluence/Dockerfile
+  #   transport: streamable-http
+  #   port: 8102
+  #   env_keys:
+  #     required:
+  #       - CONFLUENCE_URL
+  #     optional:
+  #       - CONFLUENCE_USERNAME
+  #       - CONFLUENCE_API_TOKEN
+  #       - CONFLUENCE_PERSONAL_TOKEN
+  #     require_one_of:
+  #       - [CONFLUENCE_USERNAME, CONFLUENCE_API_TOKEN]   # Cloud
+  #       - [CONFLUENCE_PERSONAL_TOKEN]                   # Server/DC
 
   gerrit:
     description: |
